@@ -13,3 +13,12 @@ strong:not(:empty) { display: block; font: bold 22px monospace; margin-bottom: 8
 .port-row { display: flex; align-items: center; gap: 8px }
 .port-row input { width: 8em; margin: 0 }
 input[type="checkbox"] { display: inline; width: auto; margin: 0 4px 0 0 }
+
+summary { font-size: 17px; font-weight: 600; cursor: pointer }
+.filters { display: flex; flex-wrap: wrap; gap: 1em; margin-top: 8px }
+.filters select { max-width: 15em; font: inherit }
+.hint { font-size: 13px }
+.usage-scroll { overflow-x: auto }
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums }
+td, th { white-space: nowrap; padding: 5px; text-align: right; border-bottom: 1px solid #8884 }
+td:first-child, th:first-child { text-align: left }

@@ -2,6 +2,8 @@ appId: com.dianhsu.copilotproxy
 productName: Copilot Proxy
 artifactName: Copilot-Proxy-${version}-${os}-${arch}.${ext}
 files:
+  - usage.js
+  - usage-parser.js
   - listener.js
   - tray*.png
   - main.js

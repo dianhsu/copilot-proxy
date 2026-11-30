@@ -12,6 +12,13 @@
 <section><h2>客户端连接</h2><label for="address">Base URL</label>
 <input id="address" readonly><button id="copy">复制 API Key</button>
 <span id="notice" role="status"></span></section>
+<section><details id="usage-panel"><summary>用量统计</summary>
+<div class="filters"><label>统计周期 <select id="period"><option value="hour">小时</option><option value="day" selected>日</option><option value="month">月</option><option value="total">总计</option></select></label>
+<label>模型 <select id="model"><option value="">全部模型</option></select></label></div>
+<p class="hint">按本地时间统计。Token 仅累计上游已报告的数值。</p>
+<div class="usage-scroll"><table><thead><tr><th>时段</th><th>请求</th><th>失败</th><th>输入</th><th>输出</th><th>总 token</th><th>缺总量</th></tr></thead><tbody id="usage-rows"></tbody></table></div>
+<p id="usage-message" role="status"></p><div id="usage-pages" hidden><button id="newer">上一页</button> <button id="older">下一页</button></div>
+</details></section>
 <section><h2>运行设置</h2>
 <form id="port-form"><label for="port">监听端口</label>
 <div class="port-row"><input type="number" id="port" min="1" max="65535" step="1" required><button>应用端口</button></div></form>

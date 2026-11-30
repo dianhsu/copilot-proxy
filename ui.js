@@ -60,3 +60,39 @@ byId('service').onclick = async () => {
   catch { byId('service-status').textContent = '操作失败，请重试' }
   finally { byId('service').disabled = false }
 }
+
+let usagePage = 0
+let usageQuery = 0
+async function refreshUsage() {
+  if (!byId('usage-panel').open || document.hidden) return
+  const query = ++usageQuery
+  const period = byId('period').value
+  const model = byId('model').value
+  try {
+    const { rows, models, more } = await window.proxy.usage(period, model, usagePage)
+    if (query !== usageQuery) return
+    byId('model').replaceChildren(new Option('全部模型', ''), ...models.map(id => new Option(id, id)))
+    byId('model').value = model
+    const body = byId('usage-rows')
+    body.replaceChildren()
+    for (const row of rows) {
+      const tr = body.insertRow()
+      tr.insertCell().textContent = period === 'total' ? '总计' : row.period + (period === 'hour' ? ':00' : '')
+      for (const field of ['requests', 'failed', 'input', 'output', 'tokens', 'missing']) {
+        tr.insertCell().textContent = row[field]?.toLocaleString() ?? '—'
+      }
+    }
+    byId('usage-message').textContent = rows.length ? '' : '暂无生成请求记录'
+    byId('usage-pages').hidden = !more && usagePage === 0
+    byId('newer').disabled = usagePage === 0
+    byId('older').disabled = !more
+  } catch {
+    if (query === usageQuery) byId('usage-message').textContent = '暂时无法读取用量统计'
+  }
+}
+byId('usage-panel').ontoggle = refreshUsage
+for (const id of ['period', 'model']) byId(id).onchange = () => { usagePage = 0; refreshUsage() }
+byId('newer').onclick = () => { usagePage--; refreshUsage() }
+byId('older').onclick = () => { usagePage++; refreshUsage() }
+document.addEventListener('visibilitychange', refreshUsage)
+setInterval(refreshUsage, 5000)

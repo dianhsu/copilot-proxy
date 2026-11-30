@@ -40,3 +40,7 @@ curl -sS http://127.0.0.1:4141/v1/models -H "Authorization: Bearer $(pbpaste)"
 ## 发布新版本
 
 在 main 分支执行 `npm version patch`（或 minor、major），然后执行 `git push origin main --follow-tags`。推送与 package.json 版本一致的 v 开头标签后，GitHub Actions 会测试、构建三个安装包，全部成功后统一发布并附上 SHA-256 校验文件。
+
+## 用量统计
+
+在主窗口展开「用量统计」，可按小时、日、月或总计查看全部模型或指定模型的请求数、失败数、输入、输出与总 token。按请求结束时本机的日期和时间归档。从安装此版本起统计经过代理的生成请求，鉴权失败和模型列表查询不计入。上游未报告总 token 的请求计入「缺总量」，各字段只累计已知值。数据保存在本机 SQLite 中，仅保存按小时和模型汇总的计数。
