@@ -47,6 +47,7 @@ export class ProxyListener {
 
   stop() {
     this.active?.close()
+    this.active = null
     this.disconnect()
   }
 }

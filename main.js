@@ -12,6 +12,7 @@ let session, getCredential, win, tray
 let quitting = false
 let configuredPort = 4141
 let portMessage = ''
+let manuallyStopped = false
 const listener = new ProxyListener(() => createProxy(() => ({ key: session.key, getCredential })))
 const startupSupported = app.isPackaged && ['darwin', 'win32'].includes(process.platform)
 const loginOptions = process.platform === 'win32' ? { args: ['--background'] } : {}
@@ -27,13 +28,37 @@ function showWindow() {
 function createTray() {
   const icon = process.platform === 'darwin' ? 'trayTemplate.png' : 'tray-win.png'
   tray = new Tray(join(import.meta.dirname, icon))
-  tray.setToolTip('Copilot 本地代理')
+  refreshTray()
+  if (process.platform !== 'darwin') tray.on('click', showWindow)
+}
+function serviceLabel() {
+  if (listener.port) return '运行中 · 127.0.0.1:' + listener.port
+  return portMessage ? '启动失败 · ' + portMessage : '已停止'
+}
+function refreshTray() {
+  const label = serviceLabel()
+  tray.setToolTip('Copilot 本地代理 · ' + label)
   tray.setContextMenu(Menu.buildFromTemplate([
+    { label, enabled: false },
+    { label: listener.port ? '停止服务' : '启动服务', enabled: !listener.changing,
+      click: () => setRunning(!listener.port) },
     { label: '打开主窗口', click: showWindow },
     { type: 'separator' },
     { label: '退出代理', click: () => app.quit() }
   ]))
-  if (process.platform !== 'darwin') tray.on('click', showWindow)
+}
+async function setRunning(enabled) {
+  if (typeof enabled !== 'boolean' || listener.changing) return
+  try {
+    if (enabled) await listener.change(configuredPort)
+    else listener.stop()
+    manuallyStopped = !enabled
+    portMessage = ''
+  } catch (error) {
+    manuallyStopped = false
+    portMessage = portError(error)
+  }
+  update()
 }
 function portError(error) {
   if (error.code === 'EADDRINUSE') return '端口已占用，请选择其他端口'
@@ -45,10 +70,11 @@ let code = '', message = ''
 function state() {
   const port = listener.port
   const item = loginItem()
-  return { address: port ? 'http://127.0.0.1:' + port + '/v1' : '', port: port ?? configuredPort,
+  return { serviceLabel: serviceLabel(), running: Boolean(port), address: port ? 'http://127.0.0.1:' + port + '/v1' : '', port: port ?? configuredPort,
     portMessage, startupSupported, startup: Boolean(item.openAtLogin && item.executableWillLaunchAtLogin !== false), busy, code, message, connected: Boolean(getCredential) }
 }
 function update() {
+  if (tray && !quitting) refreshTray()
   if (win && !win.isDestroyed()) win.webContents.send('state', state())
 }
 function save(next) {
@@ -123,16 +149,20 @@ async function start() {
   configuredPort = Number(process.env.COPILOT_PROXY_PORT ?? configuredPort)
   try { await listener.change(configuredPort) }
   catch (error) { portMessage = portError(error) }
+  ipcMain.handle('service', (_, enabled) => setRunning(enabled))
   ipcMain.handle('port', async (_, port) => {
     try {
-      await listener.change(port, value => {
+      if (!validPort(port)) throw new Error('请输入 1 到 65535 之间的整数端口')
+      const persist = value => {
         writeFileSync(settingsPath + '.tmp', JSON.stringify({ port: value }))
         renameSync(settingsPath + '.tmp', settingsPath)
         configuredPort = value
-      })
+      }
+      if (manuallyStopped) persist(port)
+      else await listener.change(port, persist)
       portMessage = ''
       update()
-      return { ok: true }
+      return { ok: true, running: Boolean(listener.port) }
     } catch (error) { return { error: portError(error) } }
   })
   ipcMain.handle('startup', (_, enabled) => {
@@ -152,7 +182,7 @@ async function start() {
     update()
   })
   win = new BrowserWindow({
-    width: 520, height: 620, minWidth: 440, minHeight: 440, show: false,
+    width: 520, height: 720, minWidth: 440, minHeight: 440, show: false,
     webPreferences: { preload: join(import.meta.dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false }
   })
   win.webContents.on('will-navigate', event => event.preventDefault())
