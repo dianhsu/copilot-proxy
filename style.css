@@ -9,3 +9,7 @@ button, input { padding: 7px 12px; font: inherit; border-radius: 6px; border: 1p
 button { cursor: pointer }
 input { display: block; width: 100%; box-sizing: border-box; font: 15px monospace; margin-bottom: 8px }
 strong:not(:empty) { display: block; font: bold 22px monospace; margin-bottom: 8px }
+
+.port-row { display: flex; align-items: center; gap: 8px }
+.port-row input { width: 8em; margin: 0 }
+input[type="checkbox"] { display: inline; width: auto; margin: 0 4px 0 0 }

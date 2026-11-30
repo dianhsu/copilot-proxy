@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Tray, safeStorage, shell } from 'electron'
 import { readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
@@ -6,11 +6,47 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { beginDevice, credentials, pollDevice, verificationUrl } from './github.js'
 import { createProxy } from './proxy.js'
 
-let session, getCredential, server, win, address
+import { ProxyListener, validPort } from './listener.js'
+
+let session, getCredential, win, tray
+let quitting = false
+let configuredPort = 4141
+let portMessage = ''
+const listener = new ProxyListener(() => createProxy(() => ({ key: session.key, getCredential })))
+const startupSupported = app.isPackaged && ['darwin', 'win32'].includes(process.platform)
+const loginOptions = process.platform === 'win32' ? { args: ['--background'] } : {}
+function loginItem() {
+  return startupSupported ? app.getLoginItemSettings(loginOptions) : {}
+}
+function showWindow() {
+  if (!win) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+}
+function createTray() {
+  const icon = process.platform === 'darwin' ? 'trayTemplate.png' : 'tray-win.png'
+  tray = new Tray(join(import.meta.dirname, icon))
+  tray.setToolTip('Copilot 本地代理')
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: '打开主窗口', click: showWindow },
+    { type: 'separator' },
+    { label: '退出代理', click: () => app.quit() }
+  ]))
+  if (process.platform !== 'darwin') tray.on('click', showWindow)
+}
+function portError(error) {
+  if (error.code === 'EADDRINUSE') return '端口已占用，请选择其他端口'
+  if (error.code === 'EACCES') return '没有权限监听此端口'
+  return error.message
+}
 let busy = false
 let code = '', message = ''
 function state() {
-  return { address, busy, code, message, connected: Boolean(getCredential) }
+  const port = listener.port
+  const item = loginItem()
+  return { address: port ? 'http://127.0.0.1:' + port + '/v1' : '', port: port ?? configuredPort,
+    portMessage, startupSupported, startup: Boolean(item.openAtLogin && item.executableWillLaunchAtLogin !== false), busy, code, message, connected: Boolean(getCredential) }
 }
 function update() {
   if (win && !win.isDestroyed()) win.webContents.send('state', state())
@@ -77,38 +113,70 @@ async function start() {
   } else message = '系统加密存储不可用，凭据仅在本次运行有效'
   if (!session) save({ key: 'dcp_' + randomBytes(32).toString('base64url') })
   if (session.token) getCredential = credentials(session.token)
-  server = createProxy(() => ({ key: session.key, getCredential }))
-  await new Promise((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(Number(process.env.COPILOT_PROXY_PORT ?? 4141), '127.0.0.1', resolve)
+  const settingsPath = join(app.getPath('userData'), 'settings.json')
+  try {
+    const options = JSON.parse(readFileSync(settingsPath, 'utf8'))
+    if (validPort(options.port)) configuredPort = options.port
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+  }
+  configuredPort = Number(process.env.COPILOT_PROXY_PORT ?? configuredPort)
+  try { await listener.change(configuredPort) }
+  catch (error) { portMessage = portError(error) }
+  ipcMain.handle('port', async (_, port) => {
+    try {
+      await listener.change(port, value => {
+        writeFileSync(settingsPath + '.tmp', JSON.stringify({ port: value }))
+        renameSync(settingsPath + '.tmp', settingsPath)
+        configuredPort = value
+      })
+      portMessage = ''
+      update()
+      return { ok: true }
+    } catch (error) { return { error: portError(error) } }
   })
-  address = 'http://127.0.0.1:' + server.address().port + '/v1'
+  ipcMain.handle('startup', (_, enabled) => {
+    if (!startupSupported || typeof enabled !== 'boolean') return
+    app.setLoginItemSettings({ ...loginOptions, openAtLogin: enabled })
+    update()
+    return state().startup === enabled
+  })
   ipcMain.handle('state', state)
   ipcMain.handle('login', () => { void login() })
   ipcMain.handle('copy', () => clipboard.writeText(session.key))
   ipcMain.handle('logout', () => {
     save({ key: session.key })
     getCredential = undefined
-    server.closeAllConnections()
+    listener.disconnect()
     message = '已退出登录'
     update()
   })
   win = new BrowserWindow({
-    width: 520, height: 440, minWidth: 440, minHeight: 400,
+    width: 520, height: 620, minWidth: 440, minHeight: 440, show: false,
     webPreferences: { preload: join(import.meta.dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false }
   })
   win.webContents.on('will-navigate', event => event.preventDefault())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  createTray()
+  for (const event of ['minimize', 'close']) {
+    win.on(event, e => {
+      if (quitting) return
+      e.preventDefault()
+      win.hide()
+    })
+  }
   await win.loadFile(join(import.meta.dirname, 'index.html'))
+  if (!listener.port || !(process.argv.includes('--background') || loginItem().wasOpenedAtLogin)) showWindow()
 }
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
-  app.on('second-instance', () => { win?.show(); win?.focus() })
+  app.on('second-instance', showWindow)
+  app.on('activate', showWindow)
   app.whenReady().then(start).catch(error => {
     dialog.showErrorBox('启动失败', error.code === 'EADDRINUSE' ? '端口已占用，请设置 COPILOT_PROXY_PORT 后重试。' : error.message)
     app.quit()
   })
 }
 app.on('window-all-closed', () => app.quit())
-app.on('before-quit', () => { server?.close(); server?.closeAllConnections() })
+app.on('before-quit', () => { quitting = true; listener.stop(); tray?.destroy() })

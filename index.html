@@ -11,4 +11,10 @@
 <section><h2>客户端连接</h2><label for="address">Base URL</label>
 <input id="address" readonly><button id="copy">复制 API Key</button>
 <span id="notice" role="status"></span></section>
-</main><script src="ui.js"></script></body></html>
+<section><h2>运行设置</h2>
+<form id="port-form"><label for="port">监听端口</label>
+<div class="port-row"><input type="number" id="port" min="1" max="65535" step="1" required><button>应用端口</button></div></form>
+<p id="port-result" role="status"></p>
+<label><input id="startup" type="checkbox" disabled> 登录系统时自动启动并收起到托盘</label>
+<p id="startup-result" role="status"></p>
+</section></main><script src="ui.js"></script></body></html>
