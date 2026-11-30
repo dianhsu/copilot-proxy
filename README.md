@@ -1,0 +1,40 @@
+# Copilot 本地代理
+
+单用户 Electron 应用。使用有 Copilot 访问权限的 GitHub 账号登录，然后把支持 OpenAI 兼容协议的客户端连接到本机。
+
+## 启动
+
+安装 Node.js 22.12 或更新版本，在项目目录运行：
+
+```sh
+npm install
+npm start
+```
+
+点击「连接 GitHub」，在系统浏览器中输入窗口显示的设备码并授权。窗口显示「Copilot 已连接」后，将 Base URL 和「复制 API Key」取得的密钥填入客户端。仅监听 127.0.0.1，关闭窗口即停止服务。需要更换默认端口时可运行 `COPILOT_PROXY_PORT=4242 npm start`（macOS/Linux）。
+
+## 接口
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| GET | /v1/models | 获取上游模型 ID |
+| POST | /v1/chat/completions | Chat Completions，支持 SSE |
+| POST | /v1/responses | Responses，支持 SSE |
+
+所有接口均使用本地密钥进行 Bearer 认证。模型与协议的可用性取决于当前 Copilot 账号。macOS 上登录令牌和本地密钥使用 Electron safeStorage 加密保存。系统加密不可用时仅保存在内存中。
+
+复制 API Key 后在 macOS 终端验证：
+
+```sh
+curl -sS http://127.0.0.1:4141/v1/models -H "Authorization: Bearer $(pbpaste)"
+```
+
+运行 `npm test` 可用模拟上游验证转发逻辑，无需登录。GitHub 设备流和令牌交换沿用 dianhsu-world 的适配方式，使用的 Copilot 令牌接口属于上游内部接口。
+
+## 桌面安装包
+
+在 [GitHub Releases](https://github.com/dianhsu/copilot-proxy/releases) 下载对应架构的文件。Windows x64 使用 EXE，Apple 芯片的 Mac 使用 arm64 DMG，Intel Mac 使用 x64 DMG。安装包未使用开发者证书签名，macOS 版本未经 Apple 公证。
+
+## 发布新版本
+
+在 main 分支执行 `npm version patch`（或 minor、major），然后执行 `git push origin main --follow-tags`。推送与 package.json 版本一致的 v 开头标签后，GitHub Actions 会测试、构建三个安装包，全部成功后统一发布并附上 SHA-256 校验文件。

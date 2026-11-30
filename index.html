@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+<title>Copilot 本地代理</title><link rel="stylesheet" href="style.css">
+</head><body><main>
+<h1>Copilot 本地代理</h1>
+<section><h2>GitHub Copilot</h2>
+<p id="status" role="status"></p><strong id="code"></strong>
+<button id="account" disabled>连接 GitHub</button></section>
+<section><h2>客户端连接</h2><label for="address">Base URL</label>
+<input id="address" readonly><button id="copy">复制 API Key</button>
+<span id="notice" role="status"></span></section>
+</main><script src="ui.js"></script></body></html>

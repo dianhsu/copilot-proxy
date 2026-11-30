@@ -1,0 +1,11 @@
+:root { color-scheme: light dark; font: 15px system-ui, sans-serif }
+body { margin: 0 }
+main { max-width: 38rem; margin: auto; padding: 22px 30px }
+h1 { font-size: 25px; margin: 0 0 20px }
+section + section { margin-top: 22px; padding-top: 14px; border-top: 1px solid #8886 }
+h2 { margin: 0 0 8px; font-size: 17px }
+p, label { margin: 6px 0; display: block }
+button, input { padding: 7px 12px; font: inherit; border-radius: 6px; border: 1px solid #8888 }
+button { cursor: pointer }
+input { display: block; width: 100%; box-sizing: border-box; font: 15px monospace; margin-bottom: 8px }
+strong:not(:empty) { display: block; font: bold 22px monospace; margin-bottom: 8px }

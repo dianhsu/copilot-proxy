@@ -1,0 +1,15 @@
+appId: com.dianhsu.copilotproxy
+productName: Copilot Proxy
+artifactName: Copilot-Proxy-${version}-${os}-${arch}.${ext}
+files:
+  - main.js
+  - preload.cjs
+  - github.js
+  - proxy.js
+  - index.html
+  - style.css
+  - ui.js
+mac:
+  target: dmg
+win:
+  target: nsis
