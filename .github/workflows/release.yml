@@ -59,6 +59,21 @@ jobs:
         run: npm run dist -- --${{ matrix.platform }} --${{ matrix.arch }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Verify application signature inside the macOS installer
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mount=$(mktemp -d)
+          dmg=(dist/*.dmg)
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "${dmg[0]}"
+          trap 'hdiutil detach "$mount"' EXIT
+          app="$mount/Copilot Proxy.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign --verify -R='identifier "com.dianhsu.copilotproxy"' "$app"
+          if [[ "$(uname -m)" == "arm64" && "${{ matrix.arch }}" == "arm64" ]]; then
+            ELECTRON_RUN_AS_NODE=1 "$app/Contents/MacOS/Copilot Proxy" -p 'process.versions.electron'
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.platform }}-${{ matrix.arch }}

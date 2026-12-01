@@ -20,6 +20,7 @@ files:
   - style.css
   - ui.js
 mac:
+  identity: "-"
   target: dmg
 win:
   target: nsis

@@ -35,7 +35,7 @@ curl -sS http://127.0.0.1:4141/v1/models -H "Authorization: Bearer $(pbpaste)"
 
 ## 桌面安装包
 
-在 [GitHub Releases](https://github.com/dianhsu/copilot-proxy/releases) 下载对应架构的文件。Windows x64 使用 EXE，Apple 芯片的 Mac 使用 arm64 DMG，Intel Mac 使用 x64 DMG。安装包未使用开发者证书签名，macOS 版本未经 Apple 公证。
+在 [GitHub Releases](https://github.com/dianhsu/copilot-proxy/releases) 下载对应架构的文件。Windows x64 使用 EXE，Apple 芯片的 Mac 使用 arm64 DMG，Intel Mac 使用 x64 DMG。macOS 应用使用 ad-hoc 签名，发布前会校验 DMG 内的应用完整性。目前尚无 Apple Developer ID 签名和公证。首次打开时，如果 macOS 提示无法验证开发者，确认下载来源后可在「系统设置 → 隐私与安全性」中选择「仍要打开」。
 
 ## 发布新版本
 
