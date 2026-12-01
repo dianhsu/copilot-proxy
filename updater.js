@@ -28,17 +28,21 @@ export function selectUpdate(release, current, platform, arch) {
   return {version,name,size:asset.size,url:url+name,checksum:url+'SHA256SUMS.txt'}
 }
 
-async function get(send, url, timeout) {
-  const res = await send(url,{signal:AbortSignal.timeout(timeout),cache:'no-store'})
+async function get(send, url, timeout, options) {
+  const res = await send(url,{signal:AbortSignal.timeout(timeout),cache:'no-store',...options})
   if (!res.ok) {
     await res.body?.cancel()
+    if (url === latest && [403,429].includes(res.status) && res.headers.get('x-ratelimit-remaining') === '0') {
+      throw Error(options?.headers ? 'GitHub 账号请求额度已用完，请稍后重试' : 'GitHub 匿名请求额度已用完，可选择登录并检查更新')
+    }
     throw Error('GitHub 请求失败（HTTP '+res.status+'）')
   }
   return res
 }
 
-export async function checkUpdate(send,current,platform,arch) {
-  return selectUpdate(await (await get(send,latest,15000)).json(),current,platform,arch)
+export async function checkUpdate(send,current,platform,arch,token) {
+  const options = token ? {headers:{Authorization:'Bearer '+token},redirect:'error'} : undefined
+  return selectUpdate(await (await get(send,latest,15000,options)).json(),current,platform,arch)
 }
 
 export async function downloadUpdate(send,asset,tempDir,progress) {

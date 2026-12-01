@@ -22,14 +22,22 @@ function updateInfo(message) {
   if (win && !win.isDestroyed()) win.webContents.send('state',state())
 }
 async function updateApp(action) {
-  if (updating || !['check','install'].includes(action)) return
+  if (updating || !['check','check-account','install'].includes(action) || (action === 'check-account' && busy)) return
   updating = true
   const send = (url, options) => net.fetch(url, options)
   try {
-    if (action === 'check') {
+    if (action !== 'install') {
       availableUpdate = null
+      let token
+      if (action === 'check-account') {
+        token = session.token
+        if (!token) {
+          updateInfo('正在获取 GitHub 设备码…')
+          token = await authorizeDevice(userCode => updateInfo('请在 GitHub 授权页输入设备码：' + userCode))
+        }
+      }
       updateInfo('正在检查 GitHub Releases…')
-      availableUpdate = await checkUpdate(send,app.getVersion(),process.platform,process.arch)
+      availableUpdate = await checkUpdate(send,app.getVersion(),process.platform,process.arch,token)
       updateInfo(availableUpdate ? '发现新版本 v' + availableUpdate.version + '，安装时会退出代理' : '已是最新稳定版')
       return
     }
@@ -135,36 +143,41 @@ function persistent() {
   return safeStorage.isEncryptionAvailable() &&
     (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text')
 }
+async function authorizeDevice(showCode) {
+  const device = await beginDevice()
+  showCode(device.user_code)
+  await shell.openExternal(verificationUrl)
+  const deadline = Date.now() + device.expires_in * 1000
+  let interval = Math.max(1, Number(device.interval) || 5)
+  while (Date.now() + interval * 1000 < deadline) {
+    await delay(interval * 1000)
+    const result = await pollDevice(device.device_code)
+    if (result.error === 'authorization_pending') continue
+    if (result.error === 'slow_down') {
+      interval = Math.max(interval + 5, Number(result.interval) || 0)
+      continue
+    }
+    if (!result.access_token) throw new Error(result.error === 'access_denied' ? '已取消授权' : '设备码已失效，请重试')
+    return result.access_token
+  }
+  throw new Error('设备码已过期，请重新登录')
+}
 async function login() {
-  if (busy || getCredential) return
+  if (busy || updating || getCredential) return
   busy = true
   message = '正在获取设备码…'
   update()
   try {
-    const device = await beginDevice()
-    code = device.user_code
-    message = '请在 GitHub 授权页输入设备码'
-    update()
-    await shell.openExternal(verificationUrl)
-    const deadline = Date.now() + device.expires_in * 1000
-    let interval = Math.max(1, Number(device.interval) || 5)
-    while (Date.now() + interval * 1000 < deadline) {
-      await delay(interval * 1000)
-      const result = await pollDevice(device.device_code)
-      if (result.error === 'authorization_pending') continue
-      if (result.error === 'slow_down') {
-        interval = Math.max(interval + 5, Number(result.interval) || 0)
-        continue
-      }
-      if (!result.access_token) throw new Error(result.error === 'access_denied' ? '已取消授权' : '设备码已失效，请重试')
-      const credential = credentials(result.access_token)
-      await credential()
-      save({ ...session, token: result.access_token })
-      getCredential = credential
-      message = 'Copilot 已连接'
-      return
-    }
-    throw new Error('设备码已过期，请重新登录')
+    const token = await authorizeDevice(userCode => {
+      code = userCode
+      message = '请在 GitHub 授权页输入设备码'
+      update()
+    })
+    const credential = credentials(token)
+    await credential()
+    save({ ...session, token })
+    getCredential = credential
+    message = 'Copilot 已连接'
   } catch (error) {
     message = error.message
   } finally {
