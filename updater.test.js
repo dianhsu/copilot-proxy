@@ -25,7 +25,7 @@ test('release checks are anonymous unless an account token is supplied',async ()
 })
 test('quota errors distinguish anonymous and account limits from other denials',async ()=>{
   const denied = remaining => async () => new Response(null,{status:403,headers:{'x-ratelimit-remaining':remaining}})
-  await assert.rejects(checkUpdate(denied('0'),version,'win32','x64'),/登录并检查更新/)
+  await assert.rejects(checkUpdate(denied('0'),version,'win32','x64'),/登录 Copilot 后重试/)
   await assert.rejects(checkUpdate(denied('0'),version,'win32','x64','test-token'),/账号请求额度已用完/)
   await assert.rejects(checkUpdate(denied('1'),version,'win32','x64'),/HTTP 403/)
 })

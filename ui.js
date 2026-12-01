@@ -5,8 +5,6 @@ let lastPort
 function render(state) {
   byId('app-version').textContent = state.version ? '当前版本 v' + state.version : ''
   byId('check-update').disabled = Boolean(state.updating)
-  byId('account-update').disabled = state.updating || state.busy
-  byId('account-update').textContent = state.connected ? '使用当前账号检查更新' : '登录并检查更新'
   byId('install-update').hidden = !state.canInstallUpdate
   byId('install-update').disabled = Boolean(state.updating)
   byId('update-result').textContent = state.updateMessage ?? ''
@@ -153,5 +151,4 @@ document.addEventListener('visibilitychange', refreshLogs)
 setInterval(refreshLogs, 5000)
 
 byId('check-update').onclick = () => window.proxy.appUpdate('check')
-byId('account-update').onclick = () => window.proxy.appUpdate('check-account')
 byId('install-update').onclick = () => window.proxy.appUpdate('install')

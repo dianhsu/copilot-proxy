@@ -33,7 +33,7 @@ async function get(send, url, timeout, options) {
   if (!res.ok) {
     await res.body?.cancel()
     if (url === latest && [403,429].includes(res.status) && res.headers.get('x-ratelimit-remaining') === '0') {
-      throw Error(options?.headers ? 'GitHub 账号请求额度已用完，请稍后重试' : 'GitHub 匿名请求额度已用完，可选择登录并检查更新')
+      throw Error(options?.headers ? 'GitHub 账号请求额度已用完，请稍后重试' : 'GitHub 匿名请求额度已用完，请稍后重试，或登录 Copilot 后重试')
     }
     throw Error('GitHub 请求失败（HTTP '+res.status+'）')
   }

@@ -22,21 +22,14 @@ function updateInfo(message) {
   if (win && !win.isDestroyed()) win.webContents.send('state',state())
 }
 async function updateApp(action) {
-  if (updating || !['check','check-account','install'].includes(action) || (action === 'check-account' && busy)) return
+  if (updating || !['check','install'].includes(action)) return
   updating = true
   const send = (url, options) => net.fetch(url, options)
   try {
-    if (action !== 'install') {
+    if (action === 'check') {
       availableUpdate = null
-      let token
-      if (action === 'check-account') {
-        token = session.token
-        if (!token) {
-          updateInfo('正在获取 GitHub 设备码…')
-          token = await authorizeDevice(userCode => updateInfo('请在 GitHub 授权页输入设备码：' + userCode))
-        }
-      }
-      updateInfo('正在检查 GitHub Releases…')
+      const token = session.token
+      updateInfo(token ? '正在使用当前账号检查更新…' : '正在匿名检查更新…')
       availableUpdate = await checkUpdate(send,app.getVersion(),process.platform,process.arch,token)
       updateInfo(availableUpdate ? '发现新版本 v' + availableUpdate.version + '，安装时会退出代理' : '已是最新稳定版')
       return
