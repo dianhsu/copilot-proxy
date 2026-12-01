@@ -26,6 +26,8 @@ function chatName(name, namespace) {
   return (namespace+'_'+name).replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,47)+'_'+hash
 }
 
+const webSearchTypes = new Set(['web_search', 'web_search_preview'])
+
 function chatTools(tools, names) {
   const result = []
   function add(tool, namespace, description) {
@@ -39,6 +41,7 @@ function chatTools(tools, names) {
     result.push({type:'function',function:definition})
   }
   for (const tool of tools) {
+    if (webSearchTypes.has(tool?.type)) continue
     if (tool?.type !== 'namespace') add(tool)
     else {
       if (typeof tool.name !== 'string' || !tool.name || !Array.isArray(tool.tools)) unsupported('invalid tool namespace')
@@ -74,9 +77,9 @@ const fields = new Set(('model input instructions stream store tools tool_choice
 export function toChat(request, names = new Map()) {
   for (const key of Object.keys(request)) if (!fields.has(key) && request[key] != null) unsupported(key)
   for (const key of ['store','background','previous_response_id']) if (request[key]) unsupported(key)
-  // No reasoning items are synthesized, so this projection has no matching output.
+  // These projections have no matching output on the Chat route.
   if (request.include != null && (!Array.isArray(request.include) ||
-      request.include.some(field => field !== 'reasoning.encrypted_content'))) unsupported('include')
+      request.include.some(field => !['reasoning.encrypted_content', 'web_search_call.action.sources'].includes(field)))) unsupported('include')
   if (request.truncation && request.truncation !== 'disabled') unsupported('truncation')
   const chat = { model: request.model, messages: messages(request.input, request.instructions) }
   for (const key of ['stream','temperature','top_p','parallel_tool_calls','user','service_tier','prompt_cache_key']) {
@@ -92,7 +95,18 @@ export function toChat(request, names = new Map()) {
     if (!['text','json_object','json_schema'].includes(type)) unsupported('text.format')
     chat.response_format = type === 'json_schema' ? { type, json_schema: schema } : { type }
   }
-  if (request.tools) chat.tools = chatTools(request.tools,names)
+  if (webSearchTypes.has(request.tool_choice?.type)) unsupported('required web_search')
+  if (request.tools) {
+    chat.tools = chatTools(request.tools,names)
+    if (!chat.tools.length && request.tools.some(tool => webSearchTypes.has(tool?.type))) {
+      if (request.tool_choice === 'required') unsupported('required web_search')
+      if (request.tool_choice == null || ['auto', 'none'].includes(request.tool_choice)) {
+        delete chat.tools
+        delete chat.parallel_tool_calls
+        return chat
+      }
+    }
+  }
   if (typeof request.tool_choice === 'string') chat.tool_choice = request.tool_choice
   else if (request.tool_choice != null) {
     if (request.tool_choice.type !== 'function') unsupported('tool_choice')

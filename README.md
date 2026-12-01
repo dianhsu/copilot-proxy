@@ -49,7 +49,7 @@ curl -sS http://127.0.0.1:4141/v1/models -H "Authorization: Bearer $(pbpaste)"
 
 客户端继续调用 `POST /v1/responses`。代理读取 Copilot 模型目录中的 `supported_endpoints`，优先使用原生 Responses；仅支持 Chat Completions 的模型会改走 `/chat/completions`，再转换为 Responses JSON 或 SSE。模型目录按登录账号缓存五分钟。能力未知时先尝试原生接口，只有明确的协议不支持错误才会重试 Chat。
 
-转换支持文本、用户图片 URL、instructions、函数工具及工具结果、多轮消息历史、输出 token 限制和用量统计。流式客户端会收到文本和函数参数增量，以及完成、中断或失败事件。多轮调用请在 input 中传回消息及工具历史。Chat 转换不提供服务端会话存储、previous_response_id、托管搜索工具或推理摘要；不支持的这些参数返回 HTTP 400。原生 Responses 请求沿用上游协议。
+转换支持文本、用户图片 URL、instructions、函数工具及工具结果、多轮消息历史、输出 token 限制和用量统计。流式客户端会收到文本和函数参数增量，以及完成、中断或失败事件。多轮调用请在 input 中传回消息及工具历史。Chat 转换不提供服务端会话存储、previous_response_id 或推理摘要；不支持的这些参数返回 HTTP 400。Codex 自动附带的可选 `web_search` 和 `web_search_preview` 在 Chat 转换时会被略过，其他函数工具仍可调用。明确指定网页搜索，或要求必须调用工具且只有网页搜索可选时，代理返回 HTTP 400。原生 Responses 请求保留搜索工具，由上游处理。
 
 Codex 的 `namespace` 函数工具会转换为独立的 Chat 函数；返回给 Codex 时恢复原命名空间和函数名。若 Codex 只显示 “The model provider rejected the request”，请在代理的「请求日志 → 仅错误」中查看同一次请求的模型、上游接口、HTTP 状态和错误码；这条提示本身不能区分参数错误、账号权限和配额问题。
 

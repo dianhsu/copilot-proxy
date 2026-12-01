@@ -77,10 +77,34 @@ test('converts fragmented SSE to incremental text and parallel function argument
   assert.deepEqual(response.output.slice(1).map(i=>[i.call_id,i.arguments]),[['call0','{}'],['call1','{}']])
   assert.equal(response.usage.total_tokens,7)
 })
-test('maps named function selection and rejects hosted tools',()=>{
-  const chat=toChat({input:'hi',model:'m',tools:[{type:'function',name:'get'}],tool_choice:{type:'function',name:'get'}})
+test('maps named function selection alongside optional web search',()=>{
+  const chat=toChat({input:'hi',model:'m',tools:[{type:'web_search'},{type:'function',name:'get'}],tool_choice:{type:'function',name:'get'}})
   assert.equal(chat.tools[0].function.name,chat.tool_choice.function.name)
-  assert.throws(()=>toChat({input:'hi',tools:[{type:'web_search'}]}),/web_search/)
+  assert.equal(chat.tools.length,1)
+  assert.throws(()=>toChat({input:'hi',tools:[{type:'file_search'}]}),/file_search/)
+})
+
+test('optional Codex search on chat-only models permits ordinary turns and rejects forced search', async () => {
+  const payload = {tools:[{type:'web_search'}],include:['web_search_call.action.sources'],parallel_tool_calls:true}
+  const chat = client(['/chat/completions'],(_, body) => {
+    for (const key of ['tools','tool_choice','parallel_tool_calls','include']) assert.ok(!(key in body))
+    return Response.json({choices:[{message:{content:'ok'},finish_reason:'stop'}]})
+  })
+  for (const choice of [undefined,'auto','none']) {
+    assert.equal((await chat.request({...payload,tool_choice:choice})).status,200)
+  }
+  for (const choice of ['required',{type:'web_search'}]) {
+    const result = await chat.request({...payload,tool_choice:choice})
+    assert.equal(result.status,400)
+    assert.match(await result.text(),/required web_search/)
+  }
+  assert.equal(chat.calls.filter(path=>path==='/chat/completions').length,3)
+  const native = client(['/responses'],(_, body) => {
+    assert.deepEqual(body.tools,payload.tools)
+    assert.deepEqual(body.include,payload.include)
+    return Response.json({id:'native'})
+  })
+  assert.equal((await native.request(payload)).status,200)
 })
 
 test('Codex namespace calls preserve identity across Chat JSON, SSE, and history', async () => {
