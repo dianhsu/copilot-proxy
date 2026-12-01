@@ -24,9 +24,12 @@ export function codexCatalog(data) {
     const levels = Array.isArray(supports.reasoning_effort)
       ? [...new Set(supports.reasoning_effort.filter(level => efforts.has(level)))] : []
 
+    const vendor = typeof model.vendor === 'string' ? model.vendor.trim() : ''
+    const description = [vendor, supports.vision === true ? '支持工具调用和图像输入' : '支持工具调用']
+      .filter(Boolean).join(' · ')
     seen.add(model.id)
     models.push({
-      slug: model.id, display_name: model.name || model.id, description: 'GitHub Copilot via local proxy',
+      slug: model.id, display_name: model.name || model.id, description,
       visibility: 'list', supported_in_api: true, priority: models.length + 1,
       context_window: context, max_context_window: context, max_context_window_tokens: total,
       max_prompt_tokens: input, max_output_tokens: output, effective_context_window_percent: 95,

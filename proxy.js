@@ -95,6 +95,7 @@ export async function forward(request, { key, getCredential, send = fetch, onGen
     }
     return send('https://api.githubcopilot.com' + endpoint, {
     method: request.method, headers: headers(credential.token), body,
+    ...(path === '/codex/models' ? { cache: 'no-store' } : {}),
     redirect: 'error', signal: request.signal
   })
   }

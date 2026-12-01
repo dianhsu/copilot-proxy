@@ -70,7 +70,7 @@ env_key = "COPILOT_PROXY_API_KEY"
 
 将应用中「复制 API Key」取得的本地密钥设为启动 Codex 的进程环境变量 `COPILOT_PROXY_API_KEY`。例如在 macOS 终端复制密钥后运行 `export COPILOT_PROXY_API_KEY="$(pbpaste)"`，再从该终端启动 Codex。通过 `/model` 选择模型。
 
-`GET /codex/models` 使用相同的 Bearer 鉴权，返回 Codex 目录 `{"models":[...]}`。目录包含上游声明支持工具调用、具有可用上下文额度、可通过原生 Responses 或 Chat 转换调用的模型；上游禁用的模型会被过滤。目录反映账号可见能力，实际请求仍受模型权限、配额和转换层限制。
+`GET /codex/models` 使用相同的 Bearer 鉴权，返回 Codex 目录 `{"models":[...]}`。目录包含上游声明支持工具调用、具有可用上下文额度、可通过原生 Responses 或 Chat 转换调用的模型；上游禁用的模型会被过滤。代理每次收到目录请求都会查询上游，使用提供商名称、工具调用和图像输入能力现场生成模型简介。目录反映账号可见能力，实际请求仍受模型权限、配额和转换层限制。
 
 ## 请求日志
 
