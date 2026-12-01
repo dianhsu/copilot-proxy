@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('proxy', {
+  appUpdate: action => ipcRenderer.invoke('app-update', action),
   logs: (errors, before) => ipcRenderer.invoke('logs', errors, before),
   usage: (period, model, page) => ipcRenderer.invoke('usage', period, model, page),
   state: () => ipcRenderer.invoke('state'),

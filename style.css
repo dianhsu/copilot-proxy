@@ -66,3 +66,5 @@ th:first-child, td:first-child { text-align: left }
 #log-panel th { text-align: left }
 #log-panel td small { display: block; color: var(--muted); margin-top: 3px }
 #log-panel .log-error { color: light-dark(#a23526,#ffad9c) }
+
+.app-update { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 13px; color: var(--muted) }

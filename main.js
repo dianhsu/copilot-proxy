@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Tray, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, net, Menu, Tray, safeStorage, shell } from 'electron'
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
@@ -6,12 +6,54 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { beginDevice, credentials, pollDevice, verificationUrl } from './github.js'
 import { createProxy } from './proxy.js'
 
+import { checkUpdate, downloadUpdate } from './updater.js'
+import { stageMacUpdate } from './install-update.js'
 import { RequestLog } from './request-log.js'
 import { UsageStore } from './usage.js'
 import { ProxyListener, validPort } from './listener.js'
 
 let session, getCredential, win, tray
 let quitting = false
+let availableUpdate
+let updating = false
+let updateMessage = ''
+function updateInfo(message) {
+  updateMessage = message
+  if (win && !win.isDestroyed()) win.webContents.send('state',state())
+}
+async function updateApp(action) {
+  if (updating || !['check','install'].includes(action)) return
+  updating = true
+  const send = (url, options) => net.fetch(url, options)
+  try {
+    if (action === 'check') {
+      availableUpdate = null
+      updateInfo('正在检查 GitHub Releases…')
+      availableUpdate = await checkUpdate(send,app.getVersion(),process.platform,process.arch)
+      updateInfo(availableUpdate ? '发现新版本 v' + availableUpdate.version + '，安装时会退出代理' : '已是最新稳定版')
+      return
+    }
+    if (!availableUpdate || !app.isPackaged) return
+    const asset = availableUpdate
+    const tempDir = app.getPath('temp')
+    updateInfo('准备下载 v' + asset.version)
+    const path = await downloadUpdate(send,asset,tempDir,percent => updateInfo('正在下载 v' + asset.version + ' · ' + percent + '%'))
+    updateInfo('校验通过，正在准备安装…')
+    if (process.platform === 'darwin' && await stageMacUpdate(path,asset.version,tempDir)) {
+      app.quit()
+      return
+    }
+    const error = await shell.openPath(path)
+    if (error) throw Error(error)
+    if (process.platform === 'win32') app.quit()
+    else updateInfo('安装包已打开，请退出代理并将新版本拖到「应用程序」')
+  } catch (error) {
+    updateInfo('更新失败：' + error.message)
+  } finally {
+    updating = false
+    if (!quitting) updateInfo(updateMessage)
+  }
+}
 let configuredPort = 4141
 let portMessage = ''
 let manuallyStopped = false
@@ -73,7 +115,8 @@ let code = '', message = ''
 function state() {
   const port = listener.port
   const item = loginItem()
-  return { serviceLabel: serviceLabel(), running: Boolean(port), address: port ? 'http://127.0.0.1:' + port + '/v1' : '', port: port ?? configuredPort,
+  return { version:app.getVersion(), canInstallUpdate: Boolean(availableUpdate && app.isPackaged),
+    updating, updateMessage, serviceLabel: serviceLabel(), running: Boolean(port), address: port ? 'http://127.0.0.1:' + port + '/v1' : '', port: port ?? configuredPort,
     portMessage, startupSupported, startup: Boolean(item.openAtLogin && item.executableWillLaunchAtLogin !== false), busy, code, message, connected: Boolean(getCredential) }
 }
 function update() {
@@ -135,6 +178,7 @@ async function start() {
   mkdirSync(app.getPath('userData'), { recursive: true })
   usage = new UsageStore(join(app.getPath('userData'), 'usage.sqlite'))
   requestLog = new RequestLog(usage.db)
+  ipcMain.handle('app-update', (_, action) => updateApp(action))
   ipcMain.handle('logs', (_, errors, before) => requestLog.list(errors, before))
   ipcMain.handle('usage', (_, period, model, page) => usage.report(period, model, page))
   if (persistent()) {

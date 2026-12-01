@@ -3,6 +3,11 @@ let connected = false
 let running = false
 let lastPort
 function render(state) {
+  byId('app-version').textContent = state.version ? '当前版本 v' + state.version : ''
+  byId('check-update').disabled = Boolean(state.updating)
+  byId('install-update').hidden = !state.canInstallUpdate
+  byId('install-update').disabled = Boolean(state.updating)
+  byId('update-result').textContent = state.updateMessage ?? ''
   running = state.running
   document.body.dataset.running = String(running)
   byId('service-status').textContent = state.serviceLabel
@@ -144,3 +149,6 @@ byId('log-newer').onclick = () => { if (logCursors.length > 1) logCursors.pop();
 byId('log-older').onclick = () => { if (nextLogCursor) logCursors.push(nextLogCursor); nextLogCursor = 0; refreshLogs() }
 document.addEventListener('visibilitychange', refreshLogs)
 setInterval(refreshLogs, 5000)
+
+byId('check-update').onclick = () => window.proxy.appUpdate('check')
+byId('install-update').onclick = () => window.proxy.appUpdate('install')

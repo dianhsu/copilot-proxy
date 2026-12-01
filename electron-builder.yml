@@ -6,6 +6,9 @@ files:
   - usage-parser.js
   - listener.js
   - tray*.png
+  - updater.js
+  - install-update.js
+  - mac-update.sh
   - main.js
   - preload.cjs
   - github.js
