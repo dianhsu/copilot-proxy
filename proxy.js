@@ -75,9 +75,10 @@ export async function forward(request, { key, getCredential, send = fetch, onGen
   let credential = await getCredential()
   let endpoint = path === '/codex/models' ? '/models' : path.slice(3)
   let adapted = false
+  const toolNames = new Map()
   let body = JSON.stringify(payload)
   function adapt() {
-    try { body = JSON.stringify(toChat(payload)) }
+    try { body = JSON.stringify(toChat(payload,toolNames)) }
     catch (error) { return reject(400, error.message, 'unsupported_chat_input') }
     endpoint = '/chat/completions'
     adapted = true
@@ -123,11 +124,11 @@ export async function forward(request, { key, getCredential, send = fetch, onGen
         await upstream.body?.cancel()
         return reject(502,'invalid_upstream_stream')
       }
-      return new Response(streamFromChat(payload, upstream.body, onStreamFailure), {
+      return new Response(streamFromChat(payload, upstream.body, onStreamFailure,toolNames), {
         headers:{'Content-Type':'text/event-stream','Cache-Control':'no-store'}
       })
     }
-    try { return Response.json(fromChat(payload,await upstream.json()), {headers:{'Cache-Control':'no-store'}}) }
+    try { return Response.json(fromChat(payload,await upstream.json(),toolNames), {headers:{'Cache-Control':'no-store'}}) }
     catch { return reject(502,'invalid_chat_completion') }
   }
   if (trace && !upstream.ok) trace.reason = 'upstream_http_' + upstream.status

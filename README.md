@@ -51,6 +51,8 @@ curl -sS http://127.0.0.1:4141/v1/models -H "Authorization: Bearer $(pbpaste)"
 
 转换支持文本、用户图片 URL、instructions、函数工具及工具结果、多轮消息历史、输出 token 限制和用量统计。流式客户端会收到文本和函数参数增量，以及完成、中断或失败事件。多轮调用请在 input 中传回消息及工具历史。Chat 转换不提供服务端会话存储、previous_response_id、托管搜索工具或推理摘要；不支持的这些参数返回 HTTP 400。原生 Responses 请求沿用上游协议。
 
+Codex 的 `namespace` 函数工具会转换为独立的 Chat 函数；返回给 Codex 时恢复原命名空间和函数名。若 Codex 只显示 “The model provider rejected the request”，请在代理的「请求日志 → 仅错误」中查看同一次请求的模型、上游接口、HTTP 状态和错误码；这条提示本身不能区分参数错误、账号权限和配额问题。
+
 ## Codex 模型目录
 
 在支持 `model_catalog_url` 的 Codex 中，可将以下配置合并到 `~/.codex/config.toml`。如果调整过代理端口，请同步修改两个 URL。

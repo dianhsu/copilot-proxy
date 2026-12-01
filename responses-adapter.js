@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { Readable } from 'node:stream'
 import { EventSourceParserStream } from 'eventsource-parser/stream'
 
@@ -20,6 +20,34 @@ function content(parts, role) {
   })
 }
 
+function chatName(name, namespace) {
+  if (!namespace) return name
+  const hash = createHash('sha256').update(JSON.stringify([namespace,name])).digest('hex').slice(0,16)
+  return (namespace+'_'+name).replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,47)+'_'+hash
+}
+
+function chatTools(tools, names) {
+  const result = []
+  function add(tool, namespace, description) {
+    if (tool?.type !== 'function') unsupported('tool ' + tool?.type)
+    if (typeof tool.name !== 'string' || !tool.name) unsupported('function name')
+    const name = chatName(tool.name,namespace)
+    if (names.has(name)) unsupported('duplicate tool name')
+    names.set(name,namespace ? {name:tool.name,namespace} : {name})
+    const definition = {name,description:[description,tool.description].filter(Boolean).join('\n') || undefined,
+      parameters:tool.parameters,strict:tool.strict}
+    result.push({type:'function',function:definition})
+  }
+  for (const tool of tools) {
+    if (tool?.type !== 'namespace') add(tool)
+    else {
+      if (typeof tool.name !== 'string' || !tool.name || !Array.isArray(tool.tools)) unsupported('invalid tool namespace')
+      for (const child of tool.tools) add(child,tool.name,tool.description)
+    }
+  }
+  return result
+}
+
 function messages(input, instructions) {
   const result = []
   if (instructions != null) result.push({ role: 'system', content: instructions })
@@ -27,7 +55,7 @@ function messages(input, instructions) {
   if (!Array.isArray(input)) unsupported('input')
   for (const item of input) {
     if (item?.type === 'function_call' && item.call_id && item.name) {
-      const call = { id: item.call_id, type: 'function', function: { name: item.name, arguments: item.arguments } }
+      const call = { id: item.call_id, type: 'function', function: { name: chatName(item.name,item.namespace), arguments: item.arguments } }
       const previous = result.at(-1)
       if (previous?.tool_calls) previous.tool_calls.push(call)
       else result.push({ role: 'assistant', content: null, tool_calls: [call] })
@@ -43,7 +71,7 @@ function messages(input, instructions) {
 const fields = new Set(('model input instructions stream store tools tool_choice parallel_tool_calls max_output_tokens ' +
   'temperature top_p reasoning text metadata client_metadata user prompt_cache_key service_tier previous_response_id include background truncation').split(' '))
 
-export function toChat(request) {
+export function toChat(request, names = new Map()) {
   for (const key of Object.keys(request)) if (!fields.has(key) && request[key] != null) unsupported(key)
   for (const key of ['store','background','previous_response_id']) if (request[key]) unsupported(key)
   // No reasoning items are synthesized, so this projection has no matching output.
@@ -64,15 +92,11 @@ export function toChat(request) {
     if (!['text','json_object','json_schema'].includes(type)) unsupported('text.format')
     chat.response_format = type === 'json_schema' ? { type, json_schema: schema } : { type }
   }
-  if (request.tools) chat.tools = request.tools.map(tool => {
-    if (tool?.type !== 'function') unsupported('tool ' + tool?.type)
-    const {type, ...definition} = tool
-    return {type, function: definition}
-  })
+  if (request.tools) chat.tools = chatTools(request.tools,names)
   if (typeof request.tool_choice === 'string') chat.tool_choice = request.tool_choice
   else if (request.tool_choice != null) {
     if (request.tool_choice.type !== 'function') unsupported('tool_choice')
-    chat.tool_choice = { type: 'function', function: {name: request.tool_choice.name} }
+    chat.tool_choice = { type: 'function', function: {name: chatName(request.tool_choice.name,request.tool_choice.namespace)} }
   }
   return chat
 }
@@ -110,13 +134,13 @@ function message() {
 function textPart(type, value) {
   return type === 'refusal' ? {type, refusal:value} : {type:'output_text', text:value, annotations:[]}
 }
-function functionItem(call) {
+function functionItem(call, names) {
   if (!call.id || !call.function?.name) throw Error('Invalid upstream tool call')
-  return { id:id('fc'), type:'function_call', call_id:call.id, name:call.function.name,
+  return { id:id('fc'), type:'function_call', call_id:call.id, ...(names.get(call.function.name) ?? {name:call.function.name}),
     arguments:call.function.arguments ?? '', status:'in_progress' }
 }
 
-export function fromChat(request, chat) {
+export function fromChat(request, chat, names) {
   const response = envelope(request)
   const choice = chat.choices?.[0]
   if (!choice?.message) throw Error('Missing chat completion')
@@ -128,13 +152,13 @@ export function fromChat(request, chat) {
     if (data.refusal) item.content.push(textPart('refusal',data.refusal))
     response.output.push(item)
   }
-  for (const call of data.tool_calls ?? []) response.output.push(functionItem(call))
+  for (const call of data.tool_calls ?? []) response.output.push(functionItem(call,names))
   for (const item of response.output) item.status = response.status
   applyUsage(response, chat.usage)
   return response
 }
 
-async function* chatEvents(body, request, onFailure) {
+async function* chatEvents(body, request, onFailure, names) {
   const response = envelope(request)
   let sequence = 0
   function event(type, fields) {
@@ -180,7 +204,7 @@ async function* chatEvents(body, request, onFailure) {
         const args = fragment.function?.arguments ?? ''
         call.function.arguments += args
         if (!call.item && call.id && call.function.name && args) {
-          call.item = functionItem({...call,function:{...call.function,arguments:''}})
+          call.item = functionItem({...call,function:{...call.function,arguments:''}},names)
           yield add(call.item)
         }
         if (call.item && args) {
@@ -191,7 +215,7 @@ async function* chatEvents(body, request, onFailure) {
       }
     }
     for (const call of calls.values()) {
-      if (!call.item) { call.item = functionItem(call); yield add(call.item) }
+      if (!call.item) { call.item = functionItem(call,names); yield add(call.item) }
     }
     finish(response,reason)
     for (const [output_index,item] of response.output.entries()) {
@@ -217,6 +241,6 @@ async function* chatEvents(body, request, onFailure) {
   }
 }
 
-export function streamFromChat(request, body, onFailure) {
-  return Readable.toWeb(Readable.from(chatEvents(body,request,onFailure), {objectMode:false}))
+export function streamFromChat(request, body, onFailure, names) {
+  return Readable.toWeb(Readable.from(chatEvents(body,request,onFailure,names), {objectMode:false}))
 }

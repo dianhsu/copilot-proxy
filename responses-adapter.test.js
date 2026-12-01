@@ -83,6 +83,33 @@ test('maps named function selection and rejects hosted tools',()=>{
   assert.throws(()=>toChat({input:'hi',tools:[{type:'web_search'}]}),/web_search/)
 })
 
+test('Codex namespace calls preserve identity across Chat JSON, SSE, and history', async () => {
+  const fn = {type:'function',name:'read',parameters:{type:'object'}}
+  const tools = [fn,...['files','docs'].map(name=>({type:'namespace',name,tools:[fn]}))]
+  const prior = {type:'function_call',name:'read',namespace:'docs',call_id:'previous',arguments:'{}'}
+  const {request} = client(['/chat/completions'],(_,body)=>{
+    const names = body.tools.map(t=>t.function.name)
+    assert.equal(new Set(names).size,3)
+    assert.equal(names[0],'read')
+    assert.equal(body.tool_choice.function.name,names[2])
+    assert.equal(body.messages[0].tool_calls[0].function.name,names[2])
+    const call = {index:0,id:'call',type:'function',function:{name:names[1],arguments:'{}'}}
+    const message = {tool_calls:[call]}
+    if (body.stream) return new Response('data: '+JSON.stringify({choices:[{delta:message,finish_reason:'tool_calls'}]})+'\n\n',
+      {headers:{'content-type':'text/event-stream'}})
+    return Response.json({choices:[{message,finish_reason:'tool_calls'}]})
+  })
+  for (const stream of [false,true]) {
+    const res = await request({tools,stream,input:[prior,{type:'function_call_output',call_id:'previous',output:'ok'}],
+      tool_choice:{type:'function',namespace:'docs',name:'read'}})
+    assert.equal(res.status,200)
+    const result = stream ? JSON.parse((await res.text()).trim().split('\n').at(-1).slice(6)).response : await res.json()
+    assert.equal(result.output[0].namespace,'files')
+    assert.equal(result.output[0].name,'read')
+    assert.equal(result.output[0].arguments,'{}')
+  }
+})
+
 test('truncated chat stream reports failure, never completion', async () => {
   const {request} = client(['/chat/completions'],()=>new Response(
     'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n',
