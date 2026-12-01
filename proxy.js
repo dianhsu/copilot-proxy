@@ -3,9 +3,10 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { toChat, fromChat, streamFromChat } from './responses-adapter.js'
 import { UsageCapture } from './usage.js'
+import { codexCatalog } from './codex-catalog.js'
 import { headers } from './github.js'
 
-const routes = new Map([['/v1/models', 'GET'], ['/v1/chat/completions', 'POST'], ['/v1/responses', 'POST']])
+const routes = new Map([['/codex/models', 'GET'], ['/v1/models', 'GET'], ['/v1/chat/completions', 'POST'], ['/v1/responses', 'POST']])
 function failure(status, message) {
   return Response.json({ error: { message, type: 'proxy_error' } }, { status })
 }
@@ -64,7 +65,7 @@ export async function forward(request, { key, getCredential, send = fetch, onGen
     if (path === '/v1/responses') payload.store ??= false
   }
   let credential = await getCredential()
-  let endpoint = path.slice(3)
+  let endpoint = path === '/codex/models' ? '/models' : path.slice(3)
   let adapted = false
   let body = JSON.stringify(payload)
   function adapt() {
@@ -117,9 +118,11 @@ export async function forward(request, { key, getCredential, send = fetch, onGen
   for (const name of ['content-type', 'retry-after']) {
     if (upstream.headers.has(name)) resultHeaders.set(name, upstream.headers.get(name))
   }
-  if (upstream.ok && path === '/v1/models') {
+  if (upstream.ok && endpoint === '/models') {
     const { data } = await upstream.json()
+    if (!Array.isArray(data)) return failure(502, 'invalid_model_catalog')
     rememberCatalog(getCredential, data)
+    if (path === '/codex/models') return Response.json(codexCatalog(data), { headers: { 'Cache-Control': 'private, no-store' } })
     return Response.json({ object: 'list', data: data.map(({ id }) => ({ id, object: 'model', created: 0, owned_by: 'copilot' })) })
   }
   return new Response(upstream.body, { status: upstream.status, headers: resultHeaders })

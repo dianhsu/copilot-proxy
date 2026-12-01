@@ -1,0 +1,47 @@
+const efforts = new Set(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'])
+const instructions = 'You are a coding assistant. Inspect relevant code, preserve existing behavior, and verify your changes.'
+
+function positive(value) {
+  return Number.isSafeInteger(value) && value > 0 ? value : null
+}
+
+export function codexCatalog(data) {
+  const models = []
+  const seen = new Set()
+  for (const model of data) {
+    if (typeof model?.id !== 'string' || !model.id.trim() || seen.has(model.id)) continue
+    if (model.policy?.state && model.policy.state !== 'enabled') continue
+    const endpoints = model.supported_endpoints
+    if (!Array.isArray(endpoints) || !endpoints.some(path => path === '/responses' || path === '/chat/completions')) continue
+
+    const { supports, limits } = model.capabilities ?? {}
+    if (supports?.tool_calls !== true) continue
+    const total = positive(limits?.max_context_window_tokens)
+    const input = positive(limits?.max_prompt_tokens)
+    const output = positive(limits?.max_output_tokens)
+    const context = Math.min(input ?? Infinity, total && output ? total - output : Infinity)
+    if ((total && output && total <= output) || !Number.isFinite(context)) continue
+    const levels = Array.isArray(supports.reasoning_effort)
+      ? [...new Set(supports.reasoning_effort.filter(level => efforts.has(level)))] : []
+
+    seen.add(model.id)
+    models.push({
+      slug: model.id, display_name: model.name || model.id, description: 'GitHub Copilot via local proxy',
+      visibility: 'list', supported_in_api: true, priority: models.length + 1,
+      context_window: context, max_context_window: context, max_context_window_tokens: total,
+      max_prompt_tokens: input, max_output_tokens: output, effective_context_window_percent: 95,
+      default_reasoning_level: levels.includes('medium') ? 'medium' : levels[0] ?? null,
+      supported_reasoning_levels: levels.map(effort => ({ effort, description: effort })),
+      supports_reasoning_summary_parameter: false, supports_reasoning_summaries: false,
+      default_reasoning_summary: 'none', support_verbosity: false, default_verbosity: null,
+      supports_parallel_tool_calls: supports.parallel_tool_calls === true,
+      input_modalities: supports.vision === true ? ['text', 'image'] : ['text'],
+      shell_type: 'unified_exec', apply_patch_tool_type: null,
+      truncation_policy: { mode: 'tokens', limit: Math.min(10000, context) },
+      experimental_supported_tools: [], supports_search_tool: false, prefer_websockets: false,
+      availability_nux: null, upgrade: null, base_instructions: instructions,
+      model_messages: { instructions_template: instructions }
+    })
+  }
+  return { models }
+}

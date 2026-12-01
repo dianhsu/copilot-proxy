@@ -50,3 +50,22 @@ curl -sS http://127.0.0.1:4141/v1/models -H "Authorization: Bearer $(pbpaste)"
 客户端继续调用 `POST /v1/responses`。代理读取 Copilot 模型目录中的 `supported_endpoints`，优先使用原生 Responses；仅支持 Chat Completions 的模型会改走 `/chat/completions`，再转换为 Responses JSON 或 SSE。模型目录按登录账号缓存五分钟。能力未知时先尝试原生接口，只有明确的协议不支持错误才会重试 Chat。
 
 转换支持文本、用户图片 URL、instructions、函数工具及工具结果、多轮消息历史、输出 token 限制和用量统计。流式客户端会收到文本和函数参数增量，以及完成、中断或失败事件。多轮调用请在 input 中传回消息及工具历史。Chat 转换不提供服务端会话存储、previous_response_id、托管搜索工具或推理摘要；不支持的这些参数返回 HTTP 400。原生 Responses 请求沿用上游协议。
+
+## Codex 模型目录
+
+在支持 `model_catalog_url` 的 Codex 中，可将以下配置合并到 `~/.codex/config.toml`。如果调整过代理端口，请同步修改两个 URL。
+
+```toml
+model_provider = "copilot_proxy"
+
+[model_providers.copilot_proxy]
+name = "Copilot Proxy"
+base_url = "http://127.0.0.1:4141/v1"
+model_catalog_url = "http://127.0.0.1:4141/codex/models"
+wire_api = "responses"
+env_key = "COPILOT_PROXY_API_KEY"
+```
+
+将应用中「复制 API Key」取得的本地密钥设为启动 Codex 的进程环境变量 `COPILOT_PROXY_API_KEY`。例如在 macOS 终端复制密钥后运行 `export COPILOT_PROXY_API_KEY="$(pbpaste)"`，再从该终端启动 Codex。通过 `/model` 选择模型。
+
+`GET /codex/models` 使用相同的 Bearer 鉴权，返回 Codex 目录 `{"models":[...]}`。目录包含上游声明支持工具调用、具有可用上下文额度、可通过原生 Responses 或 Chat 转换调用的模型；上游禁用的模型会被过滤。目录反映账号可见能力，实际请求仍受模型权限、配额和转换层限制。

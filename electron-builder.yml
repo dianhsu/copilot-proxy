@@ -9,6 +9,7 @@ files:
   - main.js
   - preload.cjs
   - github.js
+  - codex-catalog.js
   - proxy.js
   - responses-adapter.js
   - index.html
