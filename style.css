@@ -1,24 +1,64 @@
-:root { color-scheme: light dark; font: 15px system-ui, sans-serif }
-body { margin: 0 }
-main { max-width: 38rem; margin: auto; padding: 22px 30px }
-h1 { font-size: 25px; margin: 0 0 20px }
-section + section { margin-top: 22px; padding-top: 14px; border-top: 1px solid #8886 }
-h2 { margin: 0 0 8px; font-size: 17px }
-p, label { margin: 6px 0; display: block }
-button, input { padding: 7px 12px; font: inherit; border-radius: 6px; border: 1px solid #8888 }
-button { cursor: pointer }
-input { display: block; width: 100%; box-sizing: border-box; font: 15px monospace; margin-bottom: 8px }
-strong:not(:empty) { display: block; font: bold 22px monospace; margin-bottom: 8px }
-
-.port-row { display: flex; align-items: center; gap: 8px }
-.port-row input { width: 8em; margin: 0 }
-input[type="checkbox"] { display: inline; width: auto; margin: 0 4px 0 0 }
-
-summary { font-size: 17px; font-weight: 600; cursor: pointer }
-.filters { display: flex; flex-wrap: wrap; gap: 1em; margin-top: 8px }
-.filters select { max-width: 15em; font: inherit }
-.hint { font-size: 13px }
-.usage-scroll { overflow-x: auto }
-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums }
-td, th { white-space: nowrap; padding: 5px; text-align: right; border-bottom: 1px solid #8884 }
-td:first-child, th:first-child { text-align: left }
+:root {
+  color-scheme: light dark;
+  font: 14px/1.5 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --bg: #f2f5f4; --card: #fff; --ink: #192c28; --muted: #516760;
+  --line: #d4dfda; --field: #f7f9f8; --accent: #176650; --on-accent: white;
+  --tint: #e6f1eb; --active: #248659;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141b19; --card: #1e2724; --ink: #e4eee9; --muted: #a9bdb4;
+    --line: #394b42; --field: #18211d; --accent: #9eddbd; --on-accent: #103529;
+    --tint: #20362c; --active: #88d6a9;
+  }
+}
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--ink) }
+main { max-width: 1320px; margin: auto; padding: 24px clamp(16px, 3vw, 40px) 32px }
+header, .row, .status-line, .startup { display: flex; align-items: center; gap: 10px }
+header { margin-bottom: 22px }
+.brand { width: 35px; height: 35px; display: grid; place-items: center; border-radius: 10px; font: bold 23px/1 monospace; color: var(--on-accent); background: var(--accent) }
+h1 { margin: 0; font-size: 23px; letter-spacing: -.025em }
+.workspace { display: grid; grid-template-columns: clamp(250px, 29%, 315px) minmax(0, 1fr); gap: 18px; align-items: start }
+.controls, .data { min-width: 0; display: grid; gap: 14px }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; box-shadow: 0 2px 5px #132d1f06 }
+h2, summary { margin: 0 0 13px; font-size: 17px; font-weight: 650 }
+.service { background: var(--tint) }
+.status-line { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; color: var(--ink) }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted) }
+body[data-running="true"] .dot { background: var(--active); box-shadow: 0 0 0 3px color-mix(in srgb, var(--active) 17%, transparent) }
+label, .hint, [role="status"] { color: var(--muted) }
+label { display: block; font-size: 13px; margin-bottom: 5px }
+p { margin: 8px 0 12px }
+p:empty, #code:empty { display: none }
+#code:not(:empty) { display: block; font: bold 20px monospace; letter-spacing: .08em; margin: 8px 0 }
+button, input, select { font: inherit; border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; color: var(--ink); background: var(--field); min-width: 0 }
+button { background: var(--card); cursor: pointer; white-space: nowrap }
+button:hover:enabled { border-color: var(--accent) }
+button:disabled { opacity: .55; cursor: default }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+#service, #copy { background: var(--accent); color: var(--on-accent); border-color: transparent }
+#service:hover:enabled, #copy:hover:enabled { filter: brightness(.92) }
+#port { width: 90px }
+#port, #address { font-family: ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums }
+#address { flex: 1 }
+.startup { border-top: 1px solid var(--line); margin: 15px 0 0; padding-top: 13px; align-items: baseline; gap: 7px; cursor: pointer }
+.startup input { accent-color: var(--accent); margin: 0 }
+summary { cursor: pointer; margin-bottom: 0 }
+.filters { display: flex; gap: 12px; margin: 16px 0 12px }
+.filters label { min-width: 0; flex: 1 }
+.filters label:first-child { flex: 0 0 90px }
+.filters select { display: block; width: 100%; margin-top: 4px }
+.usage-scroll { max-height: 48vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px }
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; font-variant-numeric: tabular-nums }
+th, td { padding: 9px 8px; text-align: right; white-space: nowrap }
+th { position: sticky; top: 0; background: var(--field); color: var(--muted); font-weight: 600 }
+td { border-top: 1px solid var(--line) }
+th:first-child, td:first-child { text-align: left }
+#usage-message { text-align: center; padding: 18px 0 }
+#usage-pages { margin-top: 10px }
+.hint { font-size: 12px; margin: 12px 0 0 }
+@media (max-width: 740px) {
+  .workspace { grid-template-columns: minmax(0,1fr) }
+  main { padding: 16px }
+}

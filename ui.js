@@ -4,6 +4,7 @@ let running = false
 let lastPort
 function render(state) {
   running = state.running
+  document.body.dataset.running = String(running)
   byId('service-status').textContent = state.serviceLabel
   byId('service').textContent = running ? '停止服务' : '启动服务'
   byId('service').disabled = false
@@ -39,7 +40,7 @@ byId('port-form').onsubmit = async event => {
   button.disabled = true
   try {
     const result = await window.proxy.port(byId('port').valueAsNumber)
-    byId('port-result').textContent = result.error || (result.running ? '已应用，请使用上方的 Base URL' : '已保存，下次启动服务时生效')
+    byId('port-result').textContent = result.error || (result.running ? '已应用，请使用「客户端连接」中的 Base URL' : '已保存，下次启动服务时生效')
   } catch { byId('port-result').textContent = '端口设置失败' }
   finally { button.disabled = false }
 }

@@ -187,7 +187,7 @@ async function start() {
     update()
   })
   win = new BrowserWindow({
-    width: 520, height: 720, minWidth: 440, minHeight: 440, show: false,
+    width: 980, height: 700, minWidth: 440, minHeight: 440, show: false,
     webPreferences: { preload: join(import.meta.dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false }
   })
   win.webContents.on('will-navigate', event => event.preventDefault())

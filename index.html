@@ -1,28 +1,59 @@
 <!doctype html>
-<html lang="zh-CN"><head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
-<title>Copilot 本地代理</title><link rel="stylesheet" href="style.css">
-</head><body><main>
-<h1>Copilot 本地代理</h1>
-<section><h2>代理服务</h2><p id="service-status" role="status"></p><button id="service" disabled>启动服务</button></section>
-<section><h2>GitHub Copilot</h2>
-<p id="status" role="status"></p><strong id="code"></strong>
-<button id="account" disabled>连接 GitHub</button></section>
-<section><h2>客户端连接</h2><label for="address">Base URL</label>
-<input id="address" readonly><button id="copy">复制 API Key</button>
-<span id="notice" role="status"></span></section>
-<section><details id="usage-panel"><summary>用量统计</summary>
-<div class="filters"><label>统计周期 <select id="period"><option value="hour">小时</option><option value="day" selected>日</option><option value="month">月</option><option value="total">总计</option></select></label>
-<label>模型 <select id="model"><option value="">全部模型</option></select></label></div>
-<p class="hint">按本地时间统计。Token 仅累计上游已报告的数值。</p>
-<div class="usage-scroll"><table><thead><tr><th>时段</th><th>请求</th><th>失败</th><th>输入</th><th>输出</th><th>总 token</th><th>缺总量</th></tr></thead><tbody id="usage-rows"></tbody></table></div>
-<p id="usage-message" role="status"></p><div id="usage-pages" hidden><button id="newer">上一页</button> <button id="older">下一页</button></div>
-</details></section>
-<section><h2>运行设置</h2>
-<form id="port-form"><label for="port">监听端口</label>
-<div class="port-row"><input type="number" id="port" min="1" max="65535" step="1" required><button>应用端口</button></div></form>
-<p id="port-result" role="status"></p>
-<label><input id="startup" type="checkbox" disabled> 登录系统时自动启动并收起到托盘</label>
-<p id="startup-result" role="status"></p>
-</section></main><script src="ui.js"></script></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+  <title>Copilot 本地代理</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header><span class="brand" aria-hidden="true">⇄</span><h1>Copilot 本地代理</h1></header>
+  <div class="workspace">
+    <div class="controls">
+      <section class="service">
+        <h2>代理服务</h2>
+        <p class="status-line"><span class="dot" aria-hidden="true"></span><span id="service-status" role="status"></span></p>
+        <button id="service" disabled>启动服务</button>
+      </section>
+      <section>
+        <h2>GitHub Copilot</h2>
+        <p id="status" role="status"></p><strong id="code"></strong>
+        <button id="account" disabled>连接 GitHub</button>
+      </section>
+      <section>
+        <h2>运行设置</h2>
+        <form id="port-form">
+          <label for="port">监听端口</label>
+          <div class="row"><input type="number" id="port" min="1" max="65535" step="1" required><button>应用端口</button></div>
+        </form>
+        <p id="port-result" role="status"></p>
+        <label class="startup"><input id="startup" type="checkbox" disabled>登录系统时自动启动并收起到托盘</label>
+        <p id="startup-result" role="status"></p>
+      </section>
+    </div>
+    <div class="data">
+      <section>
+        <h2>客户端连接</h2>
+        <label for="address">Base URL</label>
+        <div class="row endpoint"><input id="address" readonly placeholder="服务已停止"><button id="copy">复制 API Key</button></div>
+        <p id="notice" role="status"></p>
+      </section>
+      <section class="usage">
+        <details id="usage-panel" open>
+          <summary>用量统计</summary>
+          <div class="filters"><label>统计周期<select id="period"><option value="hour">小时</option><option value="day" selected>日</option><option value="month">月</option><option value="total">总计</option></select></label>
+            <label>模型<select id="model"><option value="">全部模型</option></select></label></div>
+          <div class="usage-scroll"><table><thead><tr><th>时段</th><th>请求</th><th>失败</th><th>输入</th><th>输出</th><th>总 token</th><th>缺总量</th></tr></thead><tbody id="usage-rows"></tbody></table></div>
+          <p id="usage-message" role="status"></p>
+          <div id="usage-pages" hidden><button id="newer">上一页</button> <button id="older">下一页</button></div>
+          <p class="hint">按本地时间统计。Token 仅累计上游已报告的数值。</p>
+        </details>
+      </section>
+    </div>
+  </div>
+</main>
+<script src="ui.js"></script>
+</body>
+</html>
