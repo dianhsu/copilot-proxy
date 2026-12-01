@@ -62,3 +62,7 @@ th:first-child, td:first-child { text-align: left }
   .workspace { grid-template-columns: minmax(0,1fr) }
   main { padding: 16px }
 }
+#log-panel td { vertical-align: top; text-align: left }
+#log-panel th { text-align: left }
+#log-panel td small { display: block; color: var(--muted); margin-top: 3px }
+#log-panel .log-error { color: light-dark(#a23526,#ffad9c) }

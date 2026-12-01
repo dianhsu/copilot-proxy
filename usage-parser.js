@@ -1,3 +1,5 @@
+import { upstreamCode } from './request-log.js'
+
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value)
 }
@@ -21,6 +23,8 @@ export function reportedUsage(body) {
 
 export class StreamUsageCollector {
   usage = null;
+  failed = false;
+  terminal = false;
   decoder = new TextDecoder();
   buffer = "";
   data = "";
@@ -75,6 +79,7 @@ export class StreamUsageCollector {
       return;
     }
     if (line === "") {
+      if (!this.discarded && this.data === "[DONE]") this.terminal = true;
       if (!this.discarded && this.data && this.data !== "[DONE]") {
         let event;
         try {
@@ -84,6 +89,12 @@ export class StreamUsageCollector {
           this.warn();
         }
         if (isRecord(event)) {
+          if (event.error || event.type === "error" || event.type === "response.failed") {
+            this.failed = true;
+            this.errorCode = upstreamCode(event.response?.error ?? event.error ?? event);
+          }
+          if (["response.completed", "response.incomplete", "response.failed"].includes(event.type) ||
+              (Array.isArray(event.choices) && event.choices.some(choice => choice?.finish_reason))) this.terminal = true;
           const usage = reportedUsage(event) ?? (isRecord(event.response) ? reportedUsage(event.response) : null);
           if (usage) this.usage = usage;
         }

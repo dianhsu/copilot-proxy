@@ -51,6 +51,15 @@
           <p class="hint">按本地时间统计。Token 仅累计上游已报告的数值。</p>
         </details>
       </section>
+      <section>
+        <details id="log-panel">
+          <summary>请求日志</summary>
+          <div class="filters"><label>显示<select id="log-filter"><option value="errors">仅错误</option><option value="all">全部请求</option></select></label></div>
+          <div class="usage-scroll"><table><thead><tr><th>时间 / 请求 ID</th><th>接口 / 模型</th><th>状态 / 原因</th><th>耗时</th></tr></thead><tbody id="log-rows"></tbody></table></div>
+          <p id="log-message" role="status"></p>
+          <div id="log-pages" hidden><button id="log-newer">上一页</button> <button id="log-older">下一页</button></div>
+        </details>
+      </section>
     </div>
   </div>
 </main>

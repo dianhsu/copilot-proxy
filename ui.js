@@ -97,3 +97,50 @@ byId('newer').onclick = () => { usagePage--; refreshUsage() }
 byId('older').onclick = () => { usagePage++; refreshUsage() }
 document.addEventListener('visibilitychange', refreshUsage)
 setInterval(refreshUsage, 5000)
+
+const logCursors = [0]
+let nextLogCursor = 0
+let logQuery = 0
+async function refreshLogs() {
+  if (!byId('log-panel').open || document.hidden) return
+  const query = ++logQuery
+  const errors = byId('log-filter').value === 'errors'
+  try {
+    const { rows, more } = await window.proxy.logs(errors,logCursors.at(-1))
+    if (query !== logQuery) return
+    const body = byId('log-rows')
+    body.replaceChildren()
+    for (const row of rows) {
+      const cells = [
+        [new Date(row.started).toLocaleString(),row.id],
+        [row.method + ' ' + row.path, [row.model,row.upstream && '→ ' + row.upstream].filter(Boolean).join(' ')],
+        [row.status ?? '—',row.reason],
+        [row.duration + ' ms',row.attempts > 1 ? row.attempts + ' 次上游请求' : '']
+      ]
+      const tr = body.insertRow()
+      if (row.reason) tr.className = 'log-error'
+      for (const [value,detail] of cells) {
+        const cell = tr.insertCell()
+        cell.textContent = value
+        if (detail) {
+          const small = document.createElement('small')
+          small.textContent = detail
+          cell.append(small)
+        }
+      }
+    }
+    nextLogCursor = more ? rows.at(-1).seq : 0
+    byId('log-newer').disabled = logCursors.length === 1
+    byId('log-older').disabled = !more
+    byId('log-pages').hidden = logCursors.length === 1 && !more
+    byId('log-message').textContent = rows.length ? '' : errors ? '暂无错误记录' : '暂无请求记录'
+  } catch {
+    if (query === logQuery) byId('log-message').textContent = '暂时无法读取请求日志'
+  }
+}
+byId('log-filter').onchange = () => { logCursors.splice(1); refreshLogs() }
+byId('log-panel').ontoggle = refreshLogs
+byId('log-newer').onclick = () => { if (logCursors.length > 1) logCursors.pop(); refreshLogs() }
+byId('log-older').onclick = () => { if (nextLogCursor) logCursors.push(nextLogCursor); nextLogCursor = 0; refreshLogs() }
+document.addEventListener('visibilitychange', refreshLogs)
+setInterval(refreshLogs, 5000)

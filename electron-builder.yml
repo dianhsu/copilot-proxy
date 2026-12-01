@@ -11,6 +11,7 @@ files:
   - github.js
   - codex-catalog.js
   - proxy.js
+  - request-log.js
   - responses-adapter.js
   - index.html
   - style.css

@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { beginDevice, credentials, pollDevice, verificationUrl } from './github.js'
 import { createProxy } from './proxy.js'
 
+import { RequestLog } from './request-log.js'
 import { UsageStore } from './usage.js'
 import { ProxyListener, validPort } from './listener.js'
 
@@ -14,8 +15,8 @@ let quitting = false
 let configuredPort = 4141
 let portMessage = ''
 let manuallyStopped = false
-let usage
-const listener = new ProxyListener(() => createProxy(() => ({ key: session.key, getCredential, record: (...args) => usage.record(...args) })))
+let usage, requestLog
+const listener = new ProxyListener(() => createProxy(() => ({ key: session.key, getCredential, log: row => requestLog.record(row), record: (...args) => usage.record(...args) })))
 const startupSupported = app.isPackaged && ['darwin', 'win32'].includes(process.platform)
 const loginOptions = process.platform === 'win32' ? { args: ['--background'] } : {}
 function loginItem() {
@@ -133,6 +134,8 @@ async function login() {
 async function start() {
   mkdirSync(app.getPath('userData'), { recursive: true })
   usage = new UsageStore(join(app.getPath('userData'), 'usage.sqlite'))
+  requestLog = new RequestLog(usage.db)
+  ipcMain.handle('logs', (_, errors, before) => requestLog.list(errors, before))
   ipcMain.handle('usage', (_, period, model, page) => usage.report(period, model, page))
   if (persistent()) {
     try {
