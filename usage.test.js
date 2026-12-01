@@ -24,6 +24,7 @@ test('HTTP proxy records one usage result per generation including failed reques
     key:'local', getCredential: async () => ({ token:'upstream' }),
     record: (...args) => results.push(args),
     send: async (_, init) => {
+      if (init.method === "GET") return Response.json({data:[]})
       const payload = JSON.parse(init.body)
       if (payload.model === 'fail') return new Response(null, {status:429})
       if (!payload.stream) return Response.json({usage:{input_tokens:2, output_tokens:3}})

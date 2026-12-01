@@ -44,3 +44,9 @@ curl -sS http://127.0.0.1:4141/v1/models -H "Authorization: Bearer $(pbpaste)"
 ## 用量统计
 
 在主窗口展开「用量统计」，可按小时、日、月或总计查看全部模型或指定模型的请求数、失败数、输入、输出与总 token。按请求结束时本机的日期和时间归档。从安装此版本起统计经过代理的生成请求，鉴权失败和模型列表查询不计入。上游未报告总 token 的请求计入「缺总量」，各字段只累计已知值。数据保存在本机 SQLite 中，仅保存按小时和模型汇总的计数。
+
+## Chat 模型的 Responses 兼容层
+
+客户端继续调用 `POST /v1/responses`。代理读取 Copilot 模型目录中的 `supported_endpoints`，优先使用原生 Responses；仅支持 Chat Completions 的模型会改走 `/chat/completions`，再转换为 Responses JSON 或 SSE。模型目录按登录账号缓存五分钟。能力未知时先尝试原生接口，只有明确的协议不支持错误才会重试 Chat。
+
+转换支持文本、用户图片 URL、instructions、函数工具及工具结果、多轮消息历史、输出 token 限制和用量统计。流式客户端会收到文本和函数参数增量，以及完成、中断或失败事件。多轮调用请在 input 中传回消息及工具历史。Chat 转换不提供服务端会话存储、previous_response_id、托管搜索工具或推理摘要；不支持的这些参数返回 HTTP 400。原生 Responses 请求沿用上游协议。

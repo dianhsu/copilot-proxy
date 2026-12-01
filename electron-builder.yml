@@ -10,6 +10,7 @@ files:
   - preload.cjs
   - github.js
   - proxy.js
+  - responses-adapter.js
   - index.html
   - style.css
   - ui.js

@@ -38,6 +38,7 @@ for (const path of ['chat/completions', 'responses']) {
     const response = await forward(request(path, { model: 'demo', stream: true }), {
       key, getCredential: async () => ({ token: 'upstream' }),
       send: async (url, init) => {
+        if (init.method === 'GET') return Response.json({data:[]})
         assert.equal(url, 'https://api.githubcopilot.com/' + path)
         assert.equal(JSON.parse(init.body).model, 'demo')
         if (path === 'responses') assert.equal(JSON.parse(init.body).store, false)
