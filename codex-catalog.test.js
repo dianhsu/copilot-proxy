@@ -6,7 +6,9 @@ test('Codex catalog uses provider auth and maps callable native and adapted mode
   const base = { id: 'native', name: 'Native', supported_endpoints:['/responses'],
     capabilities:{supports:{tool_calls:true, vision:true, reasoning_effort:['medium','unexpected']},
       limits:{max_context_window_tokens:12000,max_prompt_tokens:11000,max_output_tokens:2000}} }
-  const chat = { ...base, id:'adapted', vendor:'New Vendor', supported_endpoints:['/chat/completions'] }
+  const chat = { ...base, id:'adapted', vendor:'New Vendor', model_picker_price_category:'medium',
+    billing:{token_prices:{batch_size:100000,default:{input_price:30,cache_read_price:1.5,max_prompt_tokens:200000},
+      long_context:{input_price:60,cache_read_price:0}}}, supported_endpoints:['/chat/completions'] }
   const data = [base,chat,chat,{...base,id:'disabled',policy:{state:'disabled'}},
     {...base,id:'embedding',supported_endpoints:['/embeddings']},{...base,id:'unknown',capabilities:{}}]
   let calls = 0
@@ -26,9 +28,9 @@ test('Codex catalog uses provider auth and maps callable native and adapted mode
   assert.equal(models[0].context_window,10000)
   assert.deepEqual(models[0].input_modalities,['text','image'])
   assert.deepEqual(models[1].supported_reasoning_levels.map(r=>r.effort),['medium'])
-  assert.equal(models[0].description,'支持工具调用和图像输入')
-  assert.equal(models[1].description,'New Vendor · 支持工具调用和图像输入')
-  data.push({...chat,id:'future-model',vendor:'Future Vendor',capabilities:{
+  assert.equal(models[0].description,'支持工具调用和图像输入 · 推理档位 medium')
+  assert.equal(models[1].description,'New Vendor · 支持工具调用和图像输入 · 推理档位 medium · 价格档位 medium · 每百万 tokens（美元）默认 输入 $3、缓存读取 $0.15；输入超过 200000 tokens 输入 $6、缓存读取 $0')
+  data.push({...chat,id:'future-model',vendor:'Future Vendor',model_picker_price_category:null,billing:{token_prices:{batch_size:0}},capabilities:{
     ...chat.capabilities,supports:{tool_calls:true}
   }})
   const refreshed = await (await forward(request('/codex/models','local'),config)).json()

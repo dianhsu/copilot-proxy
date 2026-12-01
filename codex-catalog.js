@@ -5,6 +5,37 @@ function positive(value) {
   return Number.isSafeInteger(value) && value > 0 ? value : null
 }
 
+const priceFields = [
+  ['input_price','输入'], ['cache_read_price','缓存读取'], ['cache_write_price','缓存写入'], ['output_price','输出']
+]
+const dollars = new Intl.NumberFormat('en-US', {
+  style: 'currency', currency: 'USD', maximumSignificantDigits: 12
+})
+
+function tokenRates(prices) {
+  if (!positive(prices?.batch_size)) return ''
+  function format(tier) {
+    const rates = []
+    for (const [field,label] of priceFields) {
+      const credits = tier?.[field]
+      if (Number.isFinite(credits) && credits >= 0) {
+        const usdPerMillion = (credits / 100) * (1_000_000 / prices.batch_size)
+        rates.push(label + ' ' + dollars.format(usdPerMillion))
+      }
+    }
+    return rates.join('、')
+  }
+  const regular = format(prices.default)
+  const long = format(prices.long_context)
+  const parts = []
+  if (regular) parts.push('默认 ' + regular)
+  if (long && long !== regular) {
+    const threshold = positive(prices.default?.max_prompt_tokens)
+    parts.push((threshold ? '输入超过 ' + threshold + ' tokens' : '长上下文') + ' ' + long)
+  }
+  return parts.length ? '每百万 tokens（美元）' + parts.join('；') : ''
+}
+
 export function codexCatalog(data) {
   const models = []
   const seen = new Set()
@@ -25,7 +56,11 @@ export function codexCatalog(data) {
       ? [...new Set(supports.reasoning_effort.filter(level => efforts.has(level)))] : []
 
     const vendor = typeof model.vendor === 'string' ? model.vendor.trim() : ''
-    const description = [vendor, supports.vision === true ? '支持工具调用和图像输入' : '支持工具调用']
+    const category = model.model_picker_price_category
+    const description = [vendor, supports.vision === true ? '支持工具调用和图像输入' : '支持工具调用',
+      levels.length && '推理档位 ' + levels.join('/'),
+      typeof category === 'string' && category.trim() && '价格档位 ' + category.trim(),
+      tokenRates(model.billing?.token_prices)]
       .filter(Boolean).join(' · ')
     seen.add(model.id)
     models.push({
