@@ -41,7 +41,7 @@ function messages(input, instructions) {
 }
 
 const fields = new Set(('model input instructions stream store tools tool_choice parallel_tool_calls max_output_tokens ' +
-  'temperature top_p reasoning text metadata user prompt_cache_key service_tier previous_response_id include background truncation').split(' '))
+  'temperature top_p reasoning text metadata client_metadata user prompt_cache_key service_tier previous_response_id include background truncation').split(' '))
 
 export function toChat(request) {
   for (const key of Object.keys(request)) if (!fields.has(key) && request[key] != null) unsupported(key)

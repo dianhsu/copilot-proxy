@@ -91,3 +91,22 @@ test('truncated chat stream reports failure, never completion', async () => {
   assert.match(data,/event: response.failed/)
   assert.doesNotMatch(data,/event: response.completed/)
 })
+
+test('Codex client_metadata is accepted for chat-only models and preserved on native requests', async () => {
+  const payload = {client_metadata:{source:'codex'},metadata:{task:'example'}}
+  const chat = client(['/chat/completions'], (_, body) => {
+    assert.equal(Object.hasOwn(body, 'client_metadata'), false)
+    return Response.json({choices:[{finish_reason:'stop',message:{content:'ok'}}]})
+  })
+  const converted = await chat.request(payload)
+  assert.equal(converted.status, 200)
+  const result = await converted.json()
+  assert.deepEqual(result.metadata, payload.metadata)
+  assert.equal(Object.hasOwn(result, 'client_metadata'), false)
+
+  const native = client(['/responses'], (_, body) => {
+    assert.deepEqual(body.client_metadata, payload.client_metadata)
+    return Response.json({id:'native'})
+  })
+  assert.equal((await native.request(payload)).status, 200)
+})
