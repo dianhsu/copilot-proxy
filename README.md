@@ -1,5 +1,7 @@
 # Copilot 本地代理
 
+> **项目迁移：** 本项目已改用 Rust 实现，后续开发已迁至 [dianhsu/copilot-proxy-rs](https://github.com/dianhsu/copilot-proxy-rs)。以下说明仅适用于本仓库的 Electron 版本。
+
 单用户 Electron 应用。使用有 Copilot 访问权限的 GitHub 账号登录，然后把支持 OpenAI 兼容协议的客户端连接到本机。
 
 ## 启动
